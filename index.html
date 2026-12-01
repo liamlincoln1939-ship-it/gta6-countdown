@@ -55,15 +55,20 @@ form{display:flex;gap:10px;padding:9px;border:1px solid #3a4660;background:#131a
  const setStatus = (message,error=false) => { $('status').textContent=message; $('status').className=error?'error':''; };
  const set = (id,value) => { $(id).textContent=value ?? 'Unavailable'; };
  const fmt = n => n == null ? 'Unavailable' : Number(n).toLocaleString();
- const hosts = {users:'users.roproxy.com',friends:'friends.roproxy.com',thumbs:'thumbnails.roproxy.com'};
+ const hosts = {users:['users.roblox.com','users.roproxy.com'],friends:['friends.roblox.com','friends.roproxy.com'],thumbs:['thumbnails.roblox.com','thumbnails.roproxy.com']};
  async function api(kind,path,options={}) {
-  const controller=new AbortController();
-  const timeout=setTimeout(()=>controller.abort(),12000);
-  try {
-   const response=await fetch('https://'+hosts[kind]+path,{...options,signal:controller.signal});
-   if(!response.ok) throw new Error('HTTP '+response.status);
-   return await response.json();
-  } finally { clearTimeout(timeout); }
+  let lastError;
+  for (const host of hosts[kind]) {
+   const controller=new AbortController();
+   const timeout=setTimeout(()=>controller.abort(),10000);
+   try {
+    const response=await fetch('https://'+host+path,{...options,signal:controller.signal});
+    if(!response.ok) throw new Error('HTTP '+response.status+' from '+host);
+    return await response.json();
+   } catch(err) { lastError=err; }
+   finally { clearTimeout(timeout); }
+  }
+  throw lastError || new Error('API unavailable');
  }
  async function count(path) {
   try { const data=await api('friends',path); return data.count ?? null; }
