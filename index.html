@@ -79,8 +79,10 @@ form{display:flex;gap:10px;padding:9px;border:1px solid #3a4660;background:#131a
   const now=new Date(); let y=now.getFullYear()-d.getFullYear(),m=now.getMonth()-d.getMonth();
   if(now.getDate()<d.getDate())m--; if(m<0){y--;m+=12;} return y<0?'Unavailable':y+'y '+m+'m';
  }
- function pill(text,good) {
-  const el=document.createElement('span');el.className='pill '+(good?'good':'bad');el.textContent=text;$('pills').append(el);
+ function pill(text,icon,state='unknown') {
+  const el=document.createElement('span');el.className='pill '+state;
+  const mark=document.createElement('span');mark.className='pill-icon';mark.textContent=icon;mark.setAttribute('aria-hidden','true');
+  const label=document.createElement('span');label.textContent=text;el.append(mark,label);$('pills').append(el);
  }
  $('searchForm').addEventListener('submit',async e=>{
   e.preventDefault();
@@ -91,8 +93,9 @@ form{display:flex;gap:10px;padding:9px;border:1px solid #3a4660;background:#131a
    // GET search endpoint avoids the browser preflight that can break POST username lookups.
    const found=await api('users','/v1/users/search?keyword='+encodeURIComponent(query)+'&limit=10');
    const matches=found.data||[];
-   const user=matches.find(u=>(u.name||'').toLowerCase()===query.toLowerCase()) || matches[0];
-   if(!user){setStatus('No matching account was returned. Check the username spelling.',true);return;}
+   // Never substitute a similar username: that could show the wrong account's ban status.
+   const user=matches.find(u=>(u.name||'').toLowerCase()===query.toLowerCase());
+   if(!user){setStatus('No exact username match was returned. The account may be terminated, unavailable, or the username may be incorrect. No ban conclusion can be made.',true);return;}
    setStatus('Account found. Loading public profile details…');
    const detail=await api('users','/v1/users/'+user.id);
    const [thumb,friends,followers,following]=await Promise.all([
@@ -106,8 +109,10 @@ form{display:flex;gap:10px;padding:9px;border:1px solid #3a4660;background:#131a
    set('handle','@'+(detail.name||user.name));
    $('profileLink').href='https://www.roblox.com/users/'+user.id+'/profile';
    $('pills').replaceChildren();
-   pill(detail.hasVerifiedBadge?'✓ Verified':'Not verified',!!detail.hasVerifiedBadge);
-   pill(detail.isBanned?'Banned / terminated':'Not banned',!detail.isBanned);
+   pill(detail.hasVerifiedBadge?'Verified':'Not verified','✓',detail.hasVerifiedBadge===true?'good':'unknown');
+   pill('Roblox account','R','unknown');
+   pill('Roblox Staff — not confirmed','◆','unknown');
+   pill('Roblox Plus — not publicly verifiable','+','unknown');
    set('age',age(detail.created));
    set('created',detail.created?new Date(detail.created).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'}):'Unavailable');
    set('userId',fmt(detail.id));set('verified',detail.hasVerifiedBadge?'Yes':'No');
